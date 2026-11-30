@@ -126,6 +126,30 @@ local function shared_directory_tool()
   }
 end
 
+local sandbox_enabled = vim.env.AVANTE_SANDBOX == '1' and vim.env.AVANTE_SANDBOX_ACTIVE == '1'
+if vim.env.AVANTE_SANDBOX == '1' and not sandbox_enabled then
+  vim.notify('Avante sandbox not active; start Neovim with scripts/avante-nvim. Restricted tools remain disabled.', vim.log.levels.ERROR)
+end
+local disabled_tools = { 'rag_search', 'web_search_tavily', 'fetch' }
+if not sandbox_enabled then
+  vim.list_extend(disabled_tools, {
+    'str_replace',
+    'write_to_file',
+    'insert',
+    'copy_path',
+    'create_dir',
+    'edit_file',
+    'replace_in_file',
+    'create',
+    'dispatch_agent',
+    'run_python',
+    'write_global_file',
+    'read_global_file',
+    'delete_path',
+    'bash',
+  })
+end
+
 require('avante').setup {
   custom_tools = function() return { module_tool(), shared_directory_tool() } end,
   provider = 'openwebui',
@@ -200,20 +224,12 @@ require('avante').setup {
     },
     use_cwd_as_project_root = true,
   },
-  disabled_tools = {
-    'dispatch_agent',
-    'rag_search',
-    'run_python',
-    'read_global_file',
-    'write_global_file',
-    'delete_path',
-    'bash',
-    'web_search_tavily',
-    'fetch',
-  },
+  disabled_tools = disabled_tools,
   instructions_file = 'avante.md',
   -- Reuse telescope, which is already installed, for file/model/history selection.
   selector = { provider = 'telescope' },
 }
+
+if sandbox_enabled then require('custom.avante_sandbox').setup() end
 
 -- vim: ts=2 sts=2 sw=2 et

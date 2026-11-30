@@ -4,7 +4,22 @@ package.preload['img-clip'] = function() return { setup = function() end } end
 package.preload['avante.providers.ollama'] = function() return { check_endpoint_alive = function() end } end
 local config
 package.preload.avante = function() return { setup = function(value) config = value end } end
+local sandbox, active = vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE
+vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE = nil, nil
 dofile 'lua/custom/plugins/avante.lua'
+
+for _, name in ipairs { 'bash', 'run_python', 'dispatch_agent', 'edit_file', 'write_to_file', 'read_global_file', 'delete_path' } do
+  assert(vim.tbl_contains(config.disabled_tools, name), name .. ' must be disabled outside the sandbox')
+end
+local sandbox_setup = false
+package.preload['custom.avante_sandbox'] = function() return { setup = function() sandbox_setup = true end } end
+vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE = '1', '1'
+dofile 'lua/custom/plugins/avante.lua'
+assert(sandbox_setup)
+for _, name in ipairs { 'bash', 'run_python', 'dispatch_agent', 'edit_file', 'write_to_file', 'read_global_file', 'delete_path' } do
+  assert(not vim.tbl_contains(config.disabled_tools, name), name .. ' must be enabled inside the sandbox')
+end
+vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE = sandbox, active
 
 local tools = {}
 for _, tool in ipairs(config.custom_tools()) do

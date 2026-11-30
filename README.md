@@ -12,6 +12,43 @@ A starting point for Neovim that is:
 
 **NOT** a Neovim distribution, but instead a starting point for your configuration.
 
+## Avante sandbox
+
+On Linux, install bubblewrap and the Neovim plugins first. From the project
+directory, start Neovim through this configuration's launcher:
+
+```sh
+AVANTE_SANDBOX=1 ~/.config/nvim/scripts/avante-nvim .
+```
+
+Adjust the launcher path if this configuration is installed elsewhere. Without
+`AVANTE_SANDBOX=1`, the launcher starts ordinary Neovim and the restricted
+Avante tools stay disabled. Setting the variable on `nvim` directly does not
+start a sandbox.
+
+The launcher adapts the bubblewrap approach from
+[agent-box](https://github.com/btraven00/sandboxing): the **entire editor** and
+its subprocesses run in the sandbox, not just Avante. The current directory is
+read-write; `/tungstenfs/groups/gbioinfo/DB` and `Appz` are read-only when
+available. System runtime directories, the Neovim executable's installation
+files, the Neovim configuration and installed plugins are also read-only.
+Other host paths are not mounted. The sandbox has temporary home, cache, state
+and `/tmp` directories, so editor history and caches do not persist. Install or
+update plugins outside the sandbox. Access to tools or files outside these
+mounts, including manual editing, will not work.
+
+The enabled Python tool runs `python3` directly inside the sandbox rather than
+using Docker, whose daemon would run outside it. Avante still asks for approval
+where its tools normally do.
+
+**Security limits:** network access and inherited environment variables remain
+available for the configured model providers. A tool can use network services
+or sockets in the project to interact with processes outside the sandbox, and
+can access credentials passed in the environment. Writable project files can
+also have hard links to files elsewhere. This is not a strict security boundary
+against hostile code; use trusted projects and providers and do not expose
+privileged services or secrets to the session.
+
 ## Installation
 
 ### Install Neovim

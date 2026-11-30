@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${AVANTE_SANDBOX:-0} != 1 ]]; then
+  exec nvim "$@"
+fi
+
+fail() { printf 'avante-nvim: %s\n' "$*" >&2; exit 1; }
+command -v bwrap >/dev/null || fail 'bubblewrap is required'
+command -v nvim >/dev/null || fail 'nvim is required'
+project=$(pwd -P)
+home=$(realpath -e "$HOME")
+nvim_bin=$(realpath -e "$(command -v nvim)")
+config=$(realpath -e "${XDG_CONFIG_HOME:-$HOME/.config}/nvim") || fail 'Neovim config directory not found'
+site=$(realpath -e "${XDG_DATA_HOME:-$HOME/.local/share}/nvim/site") || fail 'Neovim plugin directory not found; install plugins first'
+nvim_prefix=$(dirname "$(dirname "$nvim_bin")")
+
+# A broad project would turn the explicitly read-only runtime or shared data writable.
+for protected in / /usr /bin /sbin /lib /lib64 /etc /proc /dev /tmp /sandbox "$home" "$config" "$site" "$nvim_bin" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ $project == "$protected" || $protected == "$project/"* ]]; then
+    fail "project directory is too broad or overlaps a protected path: $project"
+  fi
+done
+for protected in /usr /bin /sbin /lib /lib64 /etc /proc /dev /sandbox "$config" "$site" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ $project == "$protected/"* ]]; then
+    fail "project directory is inside a protected path: $project"
+  fi
+done
+for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ -d $path ]]; then
+    protected=$(realpath -e "$path")
+    if [[ $project == "$protected" || $project == "$protected/"* || $protected == "$project/"* ]]; then
+      fail "project directory overlaps a shared read-only directory: $project"
+    fi
+  fi
+done
+
+args=(--unshare-all --share-net --die-with-parent --new-session
+  --proc /proc --dev /dev --tmpfs /tmp
+  --dir /etc --dir /sandbox --dir /sandbox/config --dir /sandbox/data
+  --dir /sandbox/state --dir /sandbox/cache
+  --ro-bind /usr /usr
+)
+for path in /bin /sbin /lib /lib64; do
+  [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
+done
+for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/profile /etc/profile.d; do
+  [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
+done
+if [[ $nvim_bin != /usr/* ]]; then
+  args+=(--ro-bind "$nvim_bin" "$nvim_bin")
+  for path in "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim"; do
+    [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
+  done
+fi
+args+=(--ro-bind "$config" /sandbox/config/nvim --ro-bind "$site" /sandbox/data/nvim/site)
+args+=(--bind "$project" "$project")
+for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ -d $path ]]; then
+    args+=(--ro-bind "$path" "$path")
+  else
+    printf 'avante-nvim: shared directory unavailable: %s\n' "$path" >&2
+  fi
+done
+
+exec bwrap "${args[@]}" --chdir "$project" \
+  --setenv HOME /sandbox \
+  --setenv XDG_CONFIG_HOME /sandbox/config \
+  --setenv XDG_DATA_HOME /sandbox/data \
+  --setenv XDG_STATE_HOME /sandbox/state \
+  --setenv XDG_CACHE_HOME /sandbox/cache \
+  --setenv AGENT_BOX 1 \
+  --setenv AVANTE_SANDBOX_ACTIVE 1 \
+  "$nvim_bin" "$@"
