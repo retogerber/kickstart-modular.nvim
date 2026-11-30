@@ -12,7 +12,8 @@ project=$(pwd -P)
 home=$(realpath -e "$HOME")
 nvim_bin=$(realpath -e "$(command -v nvim)")
 config=$(realpath -e "${XDG_CONFIG_HOME:-$HOME/.config}/nvim") || fail 'Neovim config directory not found'
-site=$(realpath -e "${XDG_DATA_HOME:-$HOME/.local/share}/nvim/site") || fail 'Neovim plugin directory not found; install plugins first'
+data=${XDG_DATA_HOME:-$HOME/.local/share}/nvim
+site=$(realpath -e "$data/site") || fail 'Neovim plugin directory not found; install plugins first'
 nvim_prefix=$(dirname "$(dirname "$nvim_bin")")
 
 # A broad project would turn the explicitly read-only runtime or shared data writable.
@@ -44,7 +45,7 @@ args=(--unshare-all --share-net --die-with-parent --new-session
 for path in /bin /sbin /lib /lib64; do
   [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
 done
-for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/profile /etc/profile.d; do
+for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/profile /etc/profile.d /etc/alternatives; do
   [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
 done
 if [[ $nvim_bin != /usr/* ]]; then
@@ -54,6 +55,65 @@ if [[ $nvim_bin != /usr/* ]]; then
   done
 fi
 args+=(--ro-bind "$config" /sandbox/config/nvim --ro-bind "$site" /sandbox/data/nvim/site)
+if [[ -d $data/mason ]]; then
+  args+=(--ro-bind "$(realpath -e "$data/mason")" /sandbox/data/nvim/mason)
+else
+  printf 'avante-nvim: Mason installations unavailable; install language servers outside the sandbox\n' >&2
+fi
+
+# Expose executable directories and symlink targets, without exposing a parent of
+# the project or the whole home directory. Like agent-box, bin targets may need
+# their installation prefix for libraries and scripts.
+declare -A bound=()
+add_tool_path() {
+  local path=$1 resolved protected
+  [[ $path == /* && -e $path ]] || return 0
+  resolved=$(realpath -e "$path") || return 0
+  for protected in / /tmp "$home" /proc /dev /sandbox "$project"; do
+    if [[ $resolved == "$protected" || $protected == "$resolved/"* ]]; then
+      printf 'avante-nvim: skipping broad executable path: %s\n' "$path" >&2
+      return 0
+    fi
+  done
+  [[ $resolved != "$project/"* ]] || return 0
+  if [[ $resolved != /usr/* && $resolved != /usr && ! ${bound[$resolved]+set} ]]; then
+    args+=(--ro-bind "$resolved" "$resolved")
+    bound[$resolved]=1
+  fi
+  if [[ $path != "$resolved" && ! ${bound[$path]+set} ]]; then
+    args+=(--ro-bind "$resolved" "$path")
+    bound[$path]=1
+  fi
+}
+IFS=: read -r -a path_dirs <<< "${PATH:-}"
+for path in "${path_dirs[@]}"; do
+  [[ $path == /* && -d $path ]] || continue
+  add_tool_path "$path"
+  for file in "$path"/*; do
+    [[ -L $file ]] || continue
+    target=$(realpath -e "$file") || continue
+    link=$file
+    for ((depth = 0; depth < 40; depth++)); do
+      [[ -L $link ]] || break
+      link_target=$(readlink "$link") || break
+      if [[ $link_target == /* ]]; then
+        link=$link_target
+      else
+        link=$(dirname "$link")/$link_target
+      fi
+      link=$(realpath -ms "$link")
+      if [[ -L $link && $link != /bin && $link != /sbin && $link != /lib && $link != /lib64 ]]; then
+        add_tool_path "$(dirname "$link")"
+      fi
+    done
+    target_dir=$(dirname "$target")
+    if [[ $(basename "$target_dir") == bin ]]; then
+      add_tool_path "$(dirname "$target_dir")"
+    else
+      add_tool_path "$target"
+    fi
+  done
+done
 args+=(--bind "$project" "$project")
 for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
   if [[ -d $path ]]; then

@@ -31,11 +31,18 @@ The launcher adapts the bubblewrap approach from
 its subprocesses run in the sandbox, not just Avante. The current directory is
 read-write; `/tungstenfs/groups/gbioinfo/DB` and `Appz` are read-only when
 available. System runtime directories, the Neovim executable's installation
-files, the Neovim configuration and installed plugins are also read-only.
-Other host paths are not mounted. The sandbox has temporary home, cache, state
-and `/tmp` directories, so editor history and caches do not persist. Install or
-update plugins outside the sandbox. Access to tools or files outside these
-mounts, including manual editing, will not work.
+files, the Neovim configuration, installed plugins and Mason installations are
+also read-only. Directories on the host's `$PATH` and symlink targets (including
+installation prefixes for targets in `bin` directories) are mounted read-only
+so tools such as `fd` and `yazi` remain available. **All files in those
+directories and prefixes are visible**, not only executables; remove sensitive
+directories from `$PATH` before starting. Broad entries such as the home
+directory or parents of the project are skipped. Other host paths are not
+mounted. The sandbox has temporary home, cache, state and `/tmp` directories, so
+editor history and caches do not persist. Install or update plugins, Mason
+servers and Treesitter parsers outside the sandbox; automatic Mason and
+Treesitter installation is disabled inside it. Access to tools or files outside
+these mounts, including manual editing, will not work.
 
 The enabled Python tool runs `python3` directly inside the sandbox rather than
 using Docker, whose daemon would run outside it. Sandboxed Avante tools are
