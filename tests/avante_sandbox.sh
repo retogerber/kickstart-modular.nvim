@@ -5,7 +5,9 @@ launcher=$(realpath scripts/avante-nvim)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/project" "$tmp/home/.config/nvim" "$tmp/home/.local/share/nvim/site" \
-  "$tmp/home/.local/share/nvim/mason/bin" "$tmp/runtime/bin" "$tmp/tools/bin" "$tmp/home/.local/bin" "$tmp/home/shims"
+  "$tmp/home/.local/share/nvim/mason/bin" "$tmp/home/.local/state/nvim/avante" \
+  "$tmp/runtime/bin" "$tmp/tools/bin" "$tmp/home/.local/bin" "$tmp/home/shims"
+printf 'existing chat\n' > "$tmp/home/.local/state/nvim/avante/chat"
 printf 'installed server\n' > "$tmp/home/.local/share/nvim/mason/bin/server"
 printf 'config\n' > "$tmp/home/.config/nvim/init.lua"
 printf '{"plugins":{}}\n' > "$tmp/home/.config/nvim/nvim-pack-lock.json"
@@ -33,6 +35,12 @@ fi
 [[ ! -e $OUTSIDE && ! -e $HOST_HOME/secret && ! -e escape ]]
 printf 'allowed\n' > project-write
 printf 'temporary\n' > "$XDG_STATE_HOME/state"
+if [[ ${EXPECT_CHAT:-none} == none ]]; then
+  [[ ! -e $XDG_STATE_HOME/nvim/avante/chat ]]
+else
+  [[ $(cat "$XDG_STATE_HOME/nvim/avante/chat") == "$EXPECT_CHAT" ]]
+fi
+printf '%s\n' "${WRITE_CHAT:-sandbox chat}" > "$XDG_STATE_HOME/nvim/avante/chat"
 if [[ ${EXPECT_LOCK:-1} == 1 ]]; then
   [[ $(cat "$XDG_CONFIG_HOME/nvim/nvim-pack-lock.json") == '{"plugins":{}}' ]]
 else
@@ -51,12 +59,23 @@ export HOME="$tmp/home" HOST_HOME="$tmp/home" OUTSIDE="$tmp/outside" TOOL_PREFIX
 export PATH="$tmp/runtime/bin:$tmp/home/.local/bin:/usr/bin:/bin"
 cd "$tmp/project"
 [[ $(AVANTE_SANDBOX=0 "$launcher") == unsandboxed ]]
-[[ $(AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(EXPECT_CHAT='existing chat' AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(cat "$tmp/home/.local/state/nvim/avante/chat") == 'sandbox chat' ]]
 [[ $(cat project-write) == allowed ]]
 [[ $(cat "$tmp/outside") == outside ]]
 [[ $(cat "$tmp/home/.config/nvim/nvim-pack-lock.json") == '{"plugins":{}}' ]]
 rm "$tmp/home/.config/nvim/nvim-pack-lock.json"
-[[ $(EXPECT_LOCK=0 AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(EXPECT_LOCK=0 EXPECT_CHAT='sandbox chat' AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(EXPECT_LOCK=0 XDG_STATE_HOME="$tmp/custom-state" AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(cat "$tmp/custom-state/nvim/avante/chat") == 'sandbox chat' ]]
+[[ $(EXPECT_LOCK=0 EXPECT_CHAT='sandbox chat' WRITE_CHAT='updated chat' XDG_STATE_HOME="$tmp/custom-state" AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(cat "$tmp/custom-state/nvim/avante/chat") == 'updated chat' ]]
+mkdir -p "$tmp/unsafe-state/nvim"
+ln -s "$tmp/home/.config/nvim" "$tmp/unsafe-state/nvim/avante"
+if XDG_STATE_HOME="$tmp/unsafe-state" AVANTE_SANDBOX=1 "$launcher" >/dev/null 2>&1; then
+  echo 'Expected read-only config directory to be rejected as history storage' >&2
+  exit 1
+fi
 
 # CUDA's PATH entry can go through a symlink outside /usr, even when its final
 # target is within /usr. Reproduce this without modifying the host filesystem.

@@ -41,7 +41,11 @@ directories and prefixes are visible**, not only executables; remove sensitive
 directories from `$PATH` before starting. Broad entries such as the home
 directory or parents of the project are skipped. Other host paths are not
 mounted. The sandbox has temporary home, cache, state and `/tmp` directories, so
-editor history and caches do not persist. Install or update plugins, Mason
+editor history and caches do not persist. Avante's state directory is an
+exception: `${XDG_STATE_HOME:-~/.local/state}/nvim/avante` is mounted read-write
+so chat history persists and is shared with unsandboxed sessions. Sandboxed
+tools can read and modify all Avante history and other files in that directory.
+Install or update plugins, Mason
 servers and Treesitter parsers outside the sandbox; automatic Mason and
 Treesitter installation is disabled inside it. Access to tools or files outside
 these mounts, including manual editing, will not work. The sandbox uses a

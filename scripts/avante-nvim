@@ -14,6 +14,7 @@ nvim_bin=$(realpath -e "$(command -v nvim)")
 config=$(realpath -e "${XDG_CONFIG_HOME:-$HOME/.config}/nvim") || fail 'Neovim config directory not found'
 data=${XDG_DATA_HOME:-$HOME/.local/share}/nvim
 site=$(realpath -e "$data/site") || fail 'Neovim plugin directory not found; install plugins first'
+history=${XDG_STATE_HOME:-$HOME/.local/state}/nvim/avante
 nvim_prefix=$(dirname "$(dirname "$nvim_bin")")
 
 # A broad project would turn the explicitly read-only runtime or shared data writable.
@@ -36,6 +37,19 @@ for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
   fi
 done
 
+mkdir -p -- "$history" || fail "cannot create Avante history directory: $history"
+history=$(realpath -e "$history") || fail 'cannot resolve Avante history directory'
+for protected in / /usr /bin /sbin /lib /lib64 /etc /proc /dev "$home" "$config" "$site" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ $history == "$protected" || $protected == "$history/"* ]]; then
+    fail "Avante history directory overlaps a protected path: $history"
+  fi
+done
+for protected in /usr /bin /sbin /lib /lib64 /etc /proc /dev "$config" "$site" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ $history == "$protected/"* ]]; then
+    fail "Avante history directory is inside a protected path: $history"
+  fi
+done
+
 args=(--unshare-all --share-net --die-with-parent --new-session
   --proc /proc --dev /dev --tmpfs /tmp
   --dir /etc --dir /sandbox --dir /sandbox/config --dir /sandbox/data
@@ -55,6 +69,7 @@ if [[ $nvim_bin != /usr/* ]]; then
   done
 fi
 args+=(--ro-bind "$config" /sandbox/config-source --ro-bind "$site" /sandbox/data/nvim/site)
+args+=(--bind "$history" /sandbox/state/nvim/avante)
 if [[ -d $data/mason ]]; then
   args+=(--ro-bind "$(realpath -e "$data/mason")" /sandbox/data/nvim/mason)
 else
