@@ -46,6 +46,47 @@ cd "$tmp/project"
 [[ $(AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
 [[ $(cat project-write) == allowed ]]
 [[ $(cat "$tmp/outside") == outside ]]
+
+# CUDA's PATH entry can go through a symlink outside /usr, even when its final
+# target is within /usr. Reproduce this without modifying the host filesystem.
+mkdir -p "$tmp/cuda"
+cat > "$tmp/cuda/nvcc" <<'EOF'
+#!/bin/bash
+printf 'cuda-available\n'
+EOF
+chmod +x "$tmp/cuda/nvcc"
+mkdir -p "$tmp/fakebin"
+cat > "$tmp/fakebin/bwrap" <<'EOF'
+#!/bin/bash
+printf '%s\0' "$@" > "$BWRAP_ARGS"
+EOF
+chmod +x "$tmp/fakebin/bwrap"
+bwrap --ro-bind / / --dev /dev --proc /proc --bind "$tmp" "$tmp" --tmpfs /usr/local --tmpfs /opt \
+  --dir /usr/local/cuda-12.8/bin --ro-bind "$tmp/cuda/nvcc" /usr/local/cuda-12.8/bin/nvcc \
+  --symlink /opt/cuda /usr/local/cuda --symlink /usr/local/cuda-12.8 /opt/cuda \
+  --dir /opt/external/bin --ro-bind "$tmp/cuda/nvcc" /opt/external/bin/nvcc \
+  --symlink /opt/external /usr/local/cuda-external \
+  --setenv AVANTE_SANDBOX 1 --setenv BWRAP_ARGS "$tmp/bwrap-args" \
+  --setenv PATH "$tmp/fakebin:$PATH:/usr/local/cuda/bin:/usr/local/cuda-external/bin" \
+  -- /bin/bash -c 'cd "$1" && exec "$2"' -- "$tmp/project" "$launcher"
+mapfile -d '' -t sandbox_args < "$tmp/bwrap-args"
+for ((i = 0; i < ${#sandbox_args[@]}; i++)); do
+  if [[ ${sandbox_args[i]} == --ro-bind && ( ${sandbox_args[i+2]} == /usr/local/cuda/bin || ${sandbox_args[i+2]} == /usr/local/cuda-external/bin ) ]]; then
+    echo 'Unexpected bind through CUDA symlink in read-only /usr' >&2
+    exit 1
+  fi
+  if [[ ${sandbox_args[i]} == --ro-bind && ${sandbox_args[i+1]} == /opt/external/bin && ${sandbox_args[i+2]} == /opt/external/bin ]]; then
+    found_external=1
+  fi
+  if [[ ${sandbox_args[i]} == --setenv && ${sandbox_args[i+1]} == PATH ]]; then
+    [[ :${sandbox_args[i+2]}: == *:/usr/local/cuda-12.8/bin:* ]]
+    [[ :${sandbox_args[i+2]}: == *:/opt/external/bin:* ]]
+    found_path=1
+  fi
+done
+[[ ${found_path:-0} == 1 ]]
+[[ ${found_external:-0} == 1 ]]
+
 if XDG_CONFIG_HOME="$tmp/missing" AVANTE_SANDBOX=1 "$launcher" >/dev/null 2>&1; then
   echo 'Expected missing Neovim configuration to fail closed' >&2
   exit 1

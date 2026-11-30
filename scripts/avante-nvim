@@ -80,18 +80,27 @@ add_tool_path() {
     args+=(--ro-bind "$resolved" "$resolved")
     bound[$resolved]=1
   fi
-  if [[ $path != "$resolved" && ! ${bound[$path]+set} ]]; then
+  if [[ $path != "$resolved" && $path != /usr/* && $path != /bin/* && $path != /sbin/* && $path != /lib/* && $path != /lib64/* && ! ${bound[$path]+set} ]]; then
     args+=(--ro-bind "$resolved" "$path")
     bound[$path]=1
   fi
 }
 IFS=: read -r -a path_dirs <<< "${PATH:-}"
+sandbox_path=
+separator=
 for path in "${path_dirs[@]}"; do
+  # A symlink under /usr may point outside the mounted tree. Binding through
+  # that symlink fails on the read-only mount, so use its resolved PATH entry.
+  if [[ -d $path && ( $path == /usr/* || $path == /bin/* || $path == /sbin/* || $path == /lib/* || $path == /lib64/* ) ]]; then
+    path=$(realpath -e "$path")
+  fi
+  sandbox_path+="$separator$path"
+  separator=:
   [[ $path == /* && -d $path ]] || continue
   add_tool_path "$path"
   for file in "$path"/*; do
     [[ -L $file ]] || continue
-    target=$(realpath -e "$file") || continue
+    target=$(realpath -e "$file" 2>/dev/null) || continue
     link=$file
     for ((depth = 0; depth < 40; depth++)); do
       [[ -L $link ]] || break
@@ -114,6 +123,7 @@ for path in "${path_dirs[@]}"; do
     fi
   done
 done
+[[ ${PATH:-} != *: ]] || sandbox_path+=:
 args+=(--bind "$project" "$project")
 for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
   if [[ -d $path ]]; then
@@ -129,6 +139,7 @@ exec bwrap "${args[@]}" --chdir "$project" \
   --setenv XDG_DATA_HOME /sandbox/data \
   --setenv XDG_STATE_HOME /sandbox/state \
   --setenv XDG_CACHE_HOME /sandbox/cache \
+  --setenv PATH "$sandbox_path" \
   --setenv AGENT_BOX 1 \
   --setenv AVANTE_SANDBOX_ACTIVE 1 \
   "$nvim_bin" "$@"

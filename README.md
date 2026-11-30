@@ -34,7 +34,9 @@ available. System runtime directories, the Neovim executable's installation
 files, the Neovim configuration, installed plugins and Mason installations are
 also read-only. Directories on the host's `$PATH` and symlink targets (including
 installation prefixes for targets in `bin` directories) are mounted read-only
-so tools such as `fd` and `yazi` remain available. **All files in those
+so tools such as `fd` and `yazi` remain available. Symlinked system `$PATH`
+entries are resolved inside the sandbox rather than bind-mounted through
+read-only system directories. **All files in those
 directories and prefixes are visible**, not only executables; remove sensitive
 directories from `$PATH` before starting. Broad entries such as the home
 directory or parents of the project are skipped. Other host paths are not
