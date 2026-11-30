@@ -38,8 +38,9 @@ update plugins outside the sandbox. Access to tools or files outside these
 mounts, including manual editing, will not work.
 
 The enabled Python tool runs `python3` directly inside the sandbox rather than
-using Docker, whose daemon would run outside it. Avante still asks for approval
-where its tools normally do.
+using Docker, whose daemon would run outside it. Sandboxed Avante tools are
+auto-approved except for `bash` and `run_python`, which require confirmation
+each time. Outside the sandbox, the existing approval settings are unchanged.
 
 **Security limits:** network access and inherited environment variables remain
 available for the configured model providers. A tool can use network services

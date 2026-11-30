@@ -8,6 +8,11 @@ local sandbox, active = vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE
 vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE = nil, nil
 dofile 'lua/custom/plugins/avante.lua'
 
+assert(vim.deep_equal(config.behaviour.auto_approve_tool_permissions, {
+  'glob', 'attempt_completion', 'git_diff', 'git_commit', 'ls', 'grep', 'delete_tool_use_messages',
+  'read_todos', 'write_todos', 'read_file_toplevel_symbols', 'view', 'undo_edit', 'move_path',
+  'think', 'get_diagnostics', 'read_definitions', 'module', 'list_shared_directory',
+}))
 for _, name in ipairs { 'bash', 'run_python', 'dispatch_agent', 'edit_file', 'write_to_file', 'read_global_file', 'delete_path' } do
   assert(vim.tbl_contains(config.disabled_tools, name), name .. ' must be disabled outside the sandbox')
 end

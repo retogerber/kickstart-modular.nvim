@@ -4,6 +4,27 @@ function M.setup()
   local tools = require 'avante.llm_tools'
   local helpers = require 'avante.llm_tools.helpers'
   local utils = require 'avante.utils'
+  local config = require 'avante.config'
+
+  local approvals = {}
+  for _, name in ipairs(tools.get_tool_names()) do
+    if name ~= 'bash' and name ~= 'run_python' then approvals[#approvals + 1] = name end
+  end
+  -- Some tools delegate their confirmation to these internal tool names.
+  for _, name in ipairs { 'replace_in_file', 'create' } do
+    if not vim.tbl_contains(approvals, name) then approvals[#approvals + 1] = name end
+  end
+  config.behaviour.auto_approve_tool_permissions = approvals
+
+  local confirm = helpers.confirm
+  helpers.confirm = function(message, callback, confirm_opts, session_ctx, tool_name)
+    if tool_name == 'bash' or tool_name == 'run_python' then
+      local context = vim.tbl_extend('force', {}, session_ctx or {}, { always_yes = false })
+      return confirm(message, callback, confirm_opts, context, tool_name)
+    end
+    if not tool_name then return confirm(message, callback, confirm_opts, session_ctx, tool_name) end
+    vim.schedule(function() callback(true) end)
+  end
 
   -- The upstream Python tool talks to Docker, whose daemon runs outside the sandbox.
   for _, tool in ipairs(tools._tools) do
