@@ -7,6 +7,8 @@ trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/project" "$tmp/home/.config/nvim" "$tmp/home/.local/share/nvim/site" \
   "$tmp/home/.local/share/nvim/mason/bin" "$tmp/runtime/bin" "$tmp/tools/bin" "$tmp/home/.local/bin" "$tmp/home/shims"
 printf 'installed server\n' > "$tmp/home/.local/share/nvim/mason/bin/server"
+printf 'config\n' > "$tmp/home/.config/nvim/init.lua"
+printf '{"plugins":{}}\n' > "$tmp/home/.config/nvim/nvim-pack-lock.json"
 cat > "$tmp/tools/bin/example-tool" <<'EOF'
 #!/bin/bash
 printf 'available\n'
@@ -31,7 +33,13 @@ fi
 [[ ! -e $OUTSIDE && ! -e $HOST_HOME/secret && ! -e escape ]]
 printf 'allowed\n' > project-write
 printf 'temporary\n' > "$XDG_STATE_HOME/state"
-if (printf 'denied\n' > "$XDG_CONFIG_HOME/nvim/blocked") 2>/dev/null; then exit 1; fi
+if [[ ${EXPECT_LOCK:-1} == 1 ]]; then
+  [[ $(cat "$XDG_CONFIG_HOME/nvim/nvim-pack-lock.json") == '{"plugins":{}}' ]]
+else
+  [[ ! -e $XDG_CONFIG_HOME/nvim/nvim-pack-lock.json ]]
+fi
+printf 'temporary lock\n' > "$XDG_CONFIG_HOME/nvim/nvim-pack-lock.json"
+if (printf 'denied\n' > "$XDG_CONFIG_HOME/nvim/init.lua") 2>/dev/null; then exit 1; fi
 if (printf 'denied\n' > "$XDG_DATA_HOME/nvim/site/blocked") 2>/dev/null; then exit 1; fi
 if (printf 'denied\n' > "$XDG_DATA_HOME/nvim/mason/bin/server") 2>/dev/null; then exit 1; fi
 if (printf 'denied\n' > "$TOOL_PREFIX/bin/example-tool") 2>/dev/null; then exit 1; fi
@@ -46,6 +54,9 @@ cd "$tmp/project"
 [[ $(AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
 [[ $(cat project-write) == allowed ]]
 [[ $(cat "$tmp/outside") == outside ]]
+[[ $(cat "$tmp/home/.config/nvim/nvim-pack-lock.json") == '{"plugins":{}}' ]]
+rm "$tmp/home/.config/nvim/nvim-pack-lock.json"
+[[ $(EXPECT_LOCK=0 AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
 
 # CUDA's PATH entry can go through a symlink outside /usr, even when its final
 # target is within /usr. Reproduce this without modifying the host filesystem.

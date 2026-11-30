@@ -44,7 +44,8 @@ mounted. The sandbox has temporary home, cache, state and `/tmp` directories, so
 editor history and caches do not persist. Install or update plugins, Mason
 servers and Treesitter parsers outside the sandbox; automatic Mason and
 Treesitter installation is disabled inside it. Access to tools or files outside
-these mounts, including manual editing, will not work.
+these mounts, including manual editing, will not work. The sandbox uses a
+temporary copy of `nvim-pack-lock.json`, leaving the host lockfile unchanged.
 
 The enabled Python tool runs `python3` directly inside the sandbox rather than
 using Docker, whose daemon would run outside it. Sandboxed Avante tools are

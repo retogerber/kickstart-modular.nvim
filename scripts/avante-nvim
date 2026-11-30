@@ -54,7 +54,7 @@ if [[ $nvim_bin != /usr/* ]]; then
     [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
   done
 fi
-args+=(--ro-bind "$config" /sandbox/config/nvim --ro-bind "$site" /sandbox/data/nvim/site)
+args+=(--ro-bind "$config" /sandbox/config-source --ro-bind "$site" /sandbox/data/nvim/site)
 if [[ -d $data/mason ]]; then
   args+=(--ro-bind "$(realpath -e "$data/mason")" /sandbox/data/nvim/mason)
 else
@@ -142,4 +142,18 @@ exec bwrap "${args[@]}" --chdir "$project" \
   --setenv PATH "$sandbox_path" \
   --setenv AGENT_BOX 1 \
   --setenv AVANTE_SANDBOX_ACTIVE 1 \
-  "$nvim_bin" "$@"
+  /bin/bash -c '
+    set -e
+    mkdir -p /sandbox/config/nvim
+    shopt -s dotglob nullglob
+    for entry in /sandbox/config-source/*; do
+      name=${entry##*/}
+      if [[ $name == nvim-pack-lock.json ]]; then
+        cp -- "$entry" /sandbox/config/nvim/nvim-pack-lock.json
+        chmod u+w /sandbox/config/nvim/nvim-pack-lock.json
+      else
+        ln -s -- "$entry" "/sandbox/config/nvim/$name"
+      fi
+    done
+    exec "$@"
+  ' -- "$nvim_bin" "$@"

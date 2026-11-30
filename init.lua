@@ -106,7 +106,7 @@ vim.filetype.add {
 require 'options'
 
 -- [[ Set up vim.pack ]]
-if vim.env.AVANTE_SANDBOX_ACTIVE == '1' then
+if vim.env.AVANTE_SANDBOX_ACTIVE == '1' and vim.fn.exists '+packlockfile' == 1 then
   local lockfile = vim.go.packlockfile
   local sandbox_lockfile = vim.fn.stdpath 'state' .. '/nvim-pack-lock.json'
   vim.fn.mkdir(vim.fs.dirname(sandbox_lockfile), 'p')
