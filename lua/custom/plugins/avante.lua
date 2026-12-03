@@ -153,6 +153,7 @@ end
 require('avante').setup {
   custom_tools = function() return { module_tool(), shared_directory_tool() } end,
   provider = 'openwebui',
+  memory_summary_provider = 'ollama',
   providers = {
     copilot = {
       timeout = 600000,
