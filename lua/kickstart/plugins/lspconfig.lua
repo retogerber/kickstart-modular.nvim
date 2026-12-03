@@ -152,7 +152,9 @@ local servers = {
       },
     },
   },
-  marksman = {},
+  marksman = {
+    filetypes = { 'markdown', 'markdown.mdx', 'quarto' },
+  },
   pyright = {
     settings = {
       python = {
