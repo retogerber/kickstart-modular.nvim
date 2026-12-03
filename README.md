@@ -12,6 +12,13 @@ A starting point for Neovim that is:
 
 **NOT** a Neovim distribution, but instead a starting point for your configuration.
 
+## Avante Copilot
+
+OpenWebUI remains the default provider. Use `:Avante copilot login` to sign in
+with a GitHub device code, then `:AvanteSwitchProvider copilot` to switch
+providers and `:AvanteModels` to select an available model. Update and rebuild
+Avante's native libraries if the Copilot login command is unavailable.
+
 ## Avante sandbox
 
 On Linux, install bubblewrap and the Neovim plugins first. From the project
@@ -45,6 +52,10 @@ editor history and caches do not persist. Avante's state directory is an
 exception: `${XDG_STATE_HOME:-~/.local/state}/nvim/avante` is mounted read-write
 so chat history persists and is shared with unsandboxed sessions. Sandboxed
 tools can read and modify all Avante history and other files in that directory.
+Copilot credentials are shared read-write at
+`${XDG_DATA_HOME:-~/.local/share}/nvim/avante/copilot` for login and token
+refresh. **Sandboxed tools can read, modify and transmit these credentials**;
+do not use Copilot in the sandbox with untrusted projects or agents.
 Install or update plugins, Mason
 servers and Treesitter parsers outside the sandbox; automatic Mason and
 Treesitter installation is disabled inside it. Access to tools or files outside

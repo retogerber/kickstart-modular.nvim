@@ -154,6 +154,9 @@ require('avante').setup {
   custom_tools = function() return { module_tool(), shared_directory_tool() } end,
   provider = 'openwebui',
   providers = {
+    copilot = {
+      timeout = 600000,
+    },
     openwebui = {
       __inherited_from = 'openai',
       endpoint = 'http://127.0.0.1:11435/api',

@@ -8,6 +8,7 @@ local sandbox, active = vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE
 vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE = nil, nil
 dofile 'lua/custom/plugins/avante.lua'
 
+assert(config.provider == 'openwebui' and config.providers.copilot)
 assert(vim.deep_equal(config.behaviour.auto_approve_tool_permissions, {
   'glob', 'attempt_completion', 'git_diff', 'git_commit', 'ls', 'grep', 'delete_tool_use_messages',
   'read_todos', 'write_todos', 'read_file_toplevel_symbols', 'view', 'undo_edit', 'move_path',
@@ -21,6 +22,7 @@ package.preload['custom.avante_sandbox'] = function() return { setup = function(
 vim.env.AVANTE_SANDBOX, vim.env.AVANTE_SANDBOX_ACTIVE = '1', '1'
 dofile 'lua/custom/plugins/avante.lua'
 assert(sandbox_setup)
+assert(config.provider == 'openwebui' and config.providers.copilot)
 for _, name in ipairs { 'bash', 'run_python', 'dispatch_agent', 'edit_file', 'write_to_file', 'read_global_file', 'delete_path' } do
   assert(not vim.tbl_contains(config.disabled_tools, name), name .. ' must be enabled inside the sandbox')
 end

@@ -5,8 +5,9 @@ launcher=$(realpath scripts/avante-nvim)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/project" "$tmp/home/.config/nvim" "$tmp/home/.local/share/nvim/site" \
-  "$tmp/home/.local/share/nvim/mason/bin" "$tmp/home/.local/state/nvim/avante" \
+  "$tmp/home/.local/share/nvim/mason/bin" "$tmp/home/.local/share/nvim/avante/copilot" "$tmp/home/.local/state/nvim/avante" \
   "$tmp/runtime/bin" "$tmp/tools/bin" "$tmp/home/.local/bin" "$tmp/home/shims"
+printf 'existing fixture\n' > "$tmp/home/.local/share/nvim/avante/copilot/auth"
 printf 'existing chat\n' > "$tmp/home/.local/state/nvim/avante/chat"
 printf 'installed server\n' > "$tmp/home/.local/share/nvim/mason/bin/server"
 printf 'config\n' > "$tmp/home/.config/nvim/init.lua"
@@ -33,6 +34,12 @@ fi
 [[ $(cat "$XDG_DATA_HOME/nvim/mason/bin/server") == 'installed server' ]]
 [[ $(example-tool) == available ]]
 [[ ! -e $OUTSIDE && ! -e $HOST_HOME/secret && ! -e escape ]]
+if [[ ${EXPECT_AUTH:-none} == none ]]; then
+  [[ ! -e $XDG_DATA_HOME/nvim/avante/copilot/auth ]]
+else
+  [[ $(cat "$XDG_DATA_HOME/nvim/avante/copilot/auth") == "$EXPECT_AUTH" ]]
+fi
+printf '%s\n' "${WRITE_AUTH:-updated fixture}" > "$XDG_DATA_HOME/nvim/avante/copilot/auth"
 printf 'allowed\n' > project-write
 printf 'temporary\n' > "$XDG_STATE_HOME/state"
 if [[ ${EXPECT_CHAT:-none} == none ]]; then
@@ -56,15 +63,18 @@ printf 'sandboxed\n'
 EOF
 chmod +x "$tmp/runtime/bin/nvim"
 export HOME="$tmp/home" HOST_HOME="$tmp/home" OUTSIDE="$tmp/outside" TOOL_PREFIX="$tmp/tools"
+unset XDG_DATA_HOME XDG_STATE_HOME
 export PATH="$tmp/runtime/bin:$tmp/home/.local/bin:/usr/bin:/bin"
 cd "$tmp/project"
 [[ $(AVANTE_SANDBOX=0 "$launcher") == unsandboxed ]]
-[[ $(EXPECT_CHAT='existing chat' AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(EXPECT_AUTH='existing fixture' EXPECT_CHAT='existing chat' AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(cat "$tmp/home/.local/share/nvim/avante/copilot/auth") == 'updated fixture' ]]
 [[ $(cat "$tmp/home/.local/state/nvim/avante/chat") == 'sandbox chat' ]]
 [[ $(cat project-write) == allowed ]]
 [[ $(cat "$tmp/outside") == outside ]]
 [[ $(cat "$tmp/home/.config/nvim/nvim-pack-lock.json") == '{"plugins":{}}' ]]
 rm "$tmp/home/.config/nvim/nvim-pack-lock.json"
+export EXPECT_AUTH='updated fixture'
 [[ $(EXPECT_LOCK=0 EXPECT_CHAT='sandbox chat' AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
 [[ $(EXPECT_LOCK=0 XDG_STATE_HOME="$tmp/custom-state" AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
 [[ $(cat "$tmp/custom-state/nvim/avante/chat") == 'sandbox chat' ]]
@@ -74,6 +84,17 @@ mkdir -p "$tmp/unsafe-state/nvim"
 ln -s "$tmp/home/.config/nvim" "$tmp/unsafe-state/nvim/avante"
 if XDG_STATE_HOME="$tmp/unsafe-state" AVANTE_SANDBOX=1 "$launcher" >/dev/null 2>&1; then
   echo 'Expected read-only config directory to be rejected as history storage' >&2
+  exit 1
+fi
+mkdir -p "$tmp/custom-data/nvim/site" "$tmp/custom-data/nvim/mason/bin"
+printf 'installed server\n' > "$tmp/custom-data/nvim/mason/bin/server"
+[[ $(EXPECT_AUTH=none EXPECT_LOCK=0 EXPECT_CHAT='sandbox chat' XDG_DATA_HOME="$tmp/custom-data" AVANTE_SANDBOX=1 "$launcher") == sandboxed ]]
+[[ $(cat "$tmp/custom-data/nvim/avante/copilot/auth") == 'updated fixture' ]]
+[[ $(stat -c '%a' "$tmp/custom-data/nvim/avante/copilot") == 700 ]]
+mkdir -p "$tmp/unsafe-data/nvim/site" "$tmp/unsafe-data/nvim/avante"
+ln -s "$tmp/home/.config/nvim" "$tmp/unsafe-data/nvim/avante/copilot"
+if XDG_DATA_HOME="$tmp/unsafe-data" AVANTE_SANDBOX=1 "$launcher" >/dev/null 2>&1; then
+  echo 'Expected read-only config directory to be rejected as Copilot storage' >&2
   exit 1
 fi
 

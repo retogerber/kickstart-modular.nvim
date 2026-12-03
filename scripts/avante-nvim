@@ -15,6 +15,7 @@ config=$(realpath -e "${XDG_CONFIG_HOME:-$HOME/.config}/nvim") || fail 'Neovim c
 data=${XDG_DATA_HOME:-$HOME/.local/share}/nvim
 site=$(realpath -e "$data/site") || fail 'Neovim plugin directory not found; install plugins first'
 history=${XDG_STATE_HOME:-$HOME/.local/state}/nvim/avante
+copilot=$data/avante/copilot
 nvim_prefix=$(dirname "$(dirname "$nvim_bin")")
 
 # A broad project would turn the explicitly read-only runtime or shared data writable.
@@ -37,18 +38,28 @@ for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
   fi
 done
 
-mkdir -p -- "$history" || fail "cannot create Avante history directory: $history"
-history=$(realpath -e "$history") || fail 'cannot resolve Avante history directory'
-for protected in / /usr /bin /sbin /lib /lib64 /etc /proc /dev "$home" "$config" "$site" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
-  if [[ $history == "$protected" || $protected == "$history/"* ]]; then
-    fail "Avante history directory overlaps a protected path: $history"
-  fi
+readonly_roots=(/usr /bin /sbin /lib /lib64 /etc /proc /dev "$config" "$site" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim")
+for path in "$data/mason" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+  if [[ -e $path ]]; then readonly_roots+=("$(realpath -e "$path")"); fi
 done
-for protected in /usr /bin /sbin /lib /lib64 /etc /proc /dev "$config" "$site" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
-  if [[ $history == "$protected/"* ]]; then
-    fail "Avante history directory is inside a protected path: $history"
-  fi
-done
+prepare_writable_dir() {
+  local dir=$1 label=$2 resolved protected
+  resolved=$(realpath -m -- "$dir") || fail "cannot resolve $label directory: $dir"
+  for protected in / "$home" "$nvim_bin" "${readonly_roots[@]}"; do
+    if [[ $resolved == "$protected" || $protected == "$resolved/"* ]]; then
+      fail "$label directory overlaps a protected path: $resolved"
+    fi
+  done
+  for protected in "${readonly_roots[@]}"; do
+    if [[ $resolved == "$protected/"* ]]; then
+      fail "$label directory is inside a protected path: $resolved"
+    fi
+  done
+  (umask 077; mkdir -p -- "$dir") || fail "cannot create $label directory: $dir"
+  realpath -e -- "$dir" || fail "cannot resolve $label directory: $dir"
+}
+history=$(prepare_writable_dir "$history" 'Avante history')
+copilot=$(prepare_writable_dir "$copilot" 'Copilot credentials')
 
 args=(--unshare-all --share-net --die-with-parent --new-session
   --proc /proc --dev /dev --tmpfs /tmp
@@ -70,6 +81,7 @@ if [[ $nvim_bin != /usr/* ]]; then
 fi
 args+=(--ro-bind "$config" /sandbox/config-source --ro-bind "$site" /sandbox/data/nvim/site)
 args+=(--bind "$history" /sandbox/state/nvim/avante)
+args+=(--bind "$copilot" /sandbox/data/nvim/avante/copilot)
 if [[ -d $data/mason ]]; then
   args+=(--ro-bind "$(realpath -e "$data/mason")" /sandbox/data/nvim/mason)
 else
