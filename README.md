@@ -37,9 +37,13 @@ The launcher adapts the bubblewrap approach from
 [agent-box](https://github.com/btraven00/sandboxing): the **entire editor** and
 its subprocesses run in the sandbox, not just Avante. The current directory is
 read-write; `/tungstenfs/groups/gbioinfo/DB` and `Appz` are read-only when
-available. System runtime directories, the Neovim executable's installation
-files, the Neovim configuration, installed plugins and Mason installations are
-also read-only. System TLS certificates in `/etc/ssl` and `/etc/pki`, when
+available. `/tachyon/groups/gbioinfo/Appz`, `/etc/scl/modulefiles`, and
+`/etc/modulefiles` are also mounted read-only when available so Environment
+Modules can access the cluster's modulefiles. Modulefiles pointing outside the
+mounted paths may require additional read-only mounts. System runtime
+directories, the Neovim executable's installation files, the Neovim
+configuration, installed plugins and Mason installations are also read-only.
+System TLS certificates in `/etc/ssl` and `/etc/pki`, when
 present, are read-only. Directories on the host's `$PATH` and symlink targets (including
 installation prefixes for targets in `bin` directories) are mounted read-only
 so tools such as `fd` and `yazi` remain available. Symlinked system `$PATH`

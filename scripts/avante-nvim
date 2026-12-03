@@ -17,19 +17,20 @@ site=$(realpath -e "$data/site") || fail 'Neovim plugin directory not found; ins
 history=${XDG_STATE_HOME:-$HOME/.local/state}/nvim/avante
 copilot=$data/avante/copilot
 nvim_prefix=$(dirname "$(dirname "$nvim_bin")")
+shared_roots=(/tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz /tachyon/groups/gbioinfo/Appz)
 
 # A broad project would turn the explicitly read-only runtime or shared data writable.
-for protected in / /usr /bin /sbin /lib /lib64 /etc /proc /dev /tmp /sandbox "$home" "$config" "$site" "$nvim_bin" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+for protected in / /usr /bin /sbin /lib /lib64 /etc /proc /dev /tmp /sandbox "$home" "$config" "$site" "$nvim_bin" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim" "${shared_roots[@]}"; do
   if [[ $project == "$protected" || $protected == "$project/"* ]]; then
     fail "project directory is too broad or overlaps a protected path: $project"
   fi
 done
-for protected in /usr /bin /sbin /lib /lib64 /etc /proc /dev /sandbox "$config" "$site" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+for protected in /usr /bin /sbin /lib /lib64 /etc /proc /dev /sandbox "$config" "$site" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim" "${shared_roots[@]}"; do
   if [[ $project == "$protected/"* ]]; then
     fail "project directory is inside a protected path: $project"
   fi
 done
-for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+for path in "${shared_roots[@]}"; do
   if [[ -d $path ]]; then
     protected=$(realpath -e "$path")
     if [[ $project == "$protected" || $project == "$protected/"* || $protected == "$project/"* ]]; then
@@ -39,7 +40,7 @@ for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
 done
 
 readonly_roots=(/usr /bin /sbin /lib /lib64 /etc /proc /dev "$config" "$site" "$nvim_prefix/share/nvim" "$nvim_prefix/lib/nvim")
-for path in "$data/mason" /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+for path in "$data/mason" "${shared_roots[@]}"; do
   if [[ -e $path ]]; then readonly_roots+=("$(realpath -e "$path")"); fi
 done
 prepare_writable_dir() {
@@ -70,7 +71,7 @@ args=(--unshare-all --share-net --die-with-parent --new-session
 for path in /bin /sbin /lib /lib64; do
   [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
 done
-for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/pki /etc/profile /etc/profile.d /etc/alternatives; do
+for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/pki /etc/profile /etc/profile.d /etc/alternatives /etc/scl/modulefiles /etc/modulefiles; do
   [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
 done
 if [[ $nvim_bin != /usr/* ]]; then
@@ -152,7 +153,7 @@ for path in "${path_dirs[@]}"; do
 done
 [[ ${PATH:-} != *: ]] || sandbox_path+=:
 args+=(--bind "$project" "$project")
-for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
+for path in "${shared_roots[@]}"; do
   if [[ -d $path ]]; then
     args+=(--ro-bind "$path" "$path")
   else

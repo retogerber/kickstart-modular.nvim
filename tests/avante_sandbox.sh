@@ -154,6 +154,36 @@ for ((i = 0; i + 2 < ${#sandbox_args[@]}; i++)); do
 done
 [[ $found_pki == 1 ]]
 
+# The cluster module tree and system modulefile directories must be mounted
+# read-only, and the module tree cannot become a writable project root.
+bwrap --ro-bind /usr /usr --ro-bind /bin /bin --ro-bind /lib /lib --ro-bind /lib64 /lib64 \
+  --dev /dev --proc /proc --bind "$tmp" "$tmp" --ro-bind "$launcher" "$launcher" \
+  --dir /etc/scl/modulefiles --dir /etc/modulefiles \
+  --dir /tachyon/groups/gbioinfo/Appz/modules \
+  --dir /tachyon/groups/gbioinfo/Appz/easybuild/modules/all \
+  --symlink /tachyon/groups/gbioinfo/Appz /tachyon/alias \
+  --setenv AVANTE_SANDBOX 1 --setenv BWRAP_ARGS "$tmp/bwrap-args" \
+  --setenv PATH "$tmp/fakebin:$PATH" \
+  -- /bin/bash -c '
+    cd "$1"
+    if ! "$2" 2>"$3"; then cat "$3" >&2; exit 1; fi
+    cd /tachyon/alias/modules
+    if "$2" >/dev/null 2>&1; then
+      echo "Expected shared module tree to be rejected as project" >&2
+      exit 1
+    fi
+  ' -- "$tmp/project" "$launcher" "$tmp/module-test-stderr"
+mapfile -d '' -t sandbox_args < "$tmp/bwrap-args"
+for path in /etc/scl/modulefiles /etc/modulefiles /tachyon/groups/gbioinfo/Appz; do
+  found=0
+  for ((i = 0; i + 2 < ${#sandbox_args[@]}; i++)); do
+    if [[ ${sandbox_args[i]} == --ro-bind && ${sandbox_args[i+1]} == "$path" && ${sandbox_args[i+2]} == "$path" ]]; then
+      found=1
+    fi
+  done
+  [[ $found == 1 ]] || { echo "Missing read-only module mount: $path" >&2; exit 1; }
+done
+
 if XDG_CONFIG_HOME="$tmp/missing" AVANTE_SANDBOX=1 "$launcher" >/dev/null 2>&1; then
   echo 'Expected missing Neovim configuration to fail closed' >&2
   exit 1
