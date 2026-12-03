@@ -24,7 +24,7 @@ require('quarto').setup {
   lspFeatures = {
     enabled = true,
     chunks = 'curly',
-    languages = { 'r', 'python', 'julia', 'bash', 'html' },
+    languages = { 'r', 'python', 'julia', 'bash', 'html' ,'markdown'},
     diagnostics = {
       enabled = true,
       triggers = { 'BufWritePost' },

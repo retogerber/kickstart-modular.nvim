@@ -12,6 +12,74 @@ A starting point for Neovim that is:
 
 **NOT** a Neovim distribution, but instead a starting point for your configuration.
 
+## Avante Copilot
+
+OpenWebUI remains the default provider. Use `:Avante copilot login` to sign in
+with a GitHub device code, then `:AvanteSwitchProvider copilot` to switch
+providers and `:AvanteModels` to select an available model. Update and rebuild
+Avante's native libraries if the Copilot login command is unavailable.
+
+## Avante sandbox
+
+On Linux, install bubblewrap and the Neovim plugins first. From the project
+directory, start Neovim through this configuration's launcher:
+
+```sh
+AVANTE_SANDBOX=1 ~/.config/nvim/scripts/avante-nvim .
+```
+
+Adjust the launcher path if this configuration is installed elsewhere. Without
+`AVANTE_SANDBOX=1`, the launcher starts ordinary Neovim and the restricted
+Avante tools stay disabled. Setting the variable on `nvim` directly does not
+start a sandbox.
+
+The launcher adapts the bubblewrap approach from
+[agent-box](https://github.com/btraven00/sandboxing): the **entire editor** and
+its subprocesses run in the sandbox, not just Avante. The current directory is
+read-write; `/tungstenfs/groups/gbioinfo/DB` and `Appz` are read-only when
+available. `/tachyon/groups/gbioinfo/Appz`, `/etc/scl/modulefiles`, and
+`/etc/modulefiles` are also mounted read-only when available so Environment
+Modules can access the cluster's modulefiles. Modulefiles pointing outside the
+mounted paths may require additional read-only mounts. System runtime
+directories, the Neovim executable's installation files, the Neovim
+configuration, installed plugins and Mason installations are also read-only.
+System TLS certificates in `/etc/ssl` and `/etc/pki`, when
+present, are read-only. Directories on the host's `$PATH` and symlink targets (including
+installation prefixes for targets in `bin` directories) are mounted read-only
+so tools such as `fd` and `yazi` remain available. Symlinked system `$PATH`
+entries are resolved inside the sandbox rather than bind-mounted through
+read-only system directories. **All files in those
+directories and prefixes are visible**, not only executables; remove sensitive
+directories from `$PATH` before starting. Broad entries such as the home
+directory or parents of the project are skipped. Other host paths are not
+mounted. The sandbox has temporary home, cache, state and `/tmp` directories, so
+editor history and caches do not persist. Avante's state directory is an
+exception: `${XDG_STATE_HOME:-~/.local/state}/nvim/avante` is mounted read-write
+so chat history persists and is shared with unsandboxed sessions. Sandboxed
+tools can read and modify all Avante history and other files in that directory.
+Copilot credentials are shared read-write at
+`${XDG_DATA_HOME:-~/.local/share}/nvim/avante/copilot` for login and token
+refresh. **Sandboxed tools can read, modify and transmit these credentials**;
+do not use Copilot in the sandbox with untrusted projects or agents.
+Install or update plugins, Mason
+servers and Treesitter parsers outside the sandbox; automatic Mason and
+Treesitter installation is disabled inside it. Access to tools or files outside
+these mounts, including manual editing, will not work. The sandbox uses a
+temporary copy of `nvim-pack-lock.json`, leaving the host lockfile unchanged.
+
+The enabled Python tool runs `python3` directly inside the sandbox rather than
+using Docker, whose daemon would run outside it. Sandboxed Avante tools are
+auto-approved except for `bash` and `run_python`, which require confirmation
+each time. Outside the sandbox, the existing approval settings are unchanged.
+
+**Security limits:** network access and inherited environment variables remain
+available for the configured model providers. A tool can use network services
+or sockets in the project to interact with processes outside the sandbox, and
+can access credentials passed in the environment. Writable project files can
+also have hard links to files elsewhere. This is not a strict security boundary
+against hostile code; use trusted projects and providers and do not expose
+privileged services or secrets to the session.
+
 ## Installation
 
 ### Install Neovim

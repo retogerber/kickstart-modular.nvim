@@ -106,6 +106,16 @@ vim.filetype.add {
 require 'options'
 
 -- [[ Set up vim.pack ]]
+if vim.env.AVANTE_SANDBOX_ACTIVE == '1' and vim.fn.exists '+packlockfile' == 1 then
+  local lockfile = vim.go.packlockfile
+  local sandbox_lockfile = vim.fn.stdpath 'state' .. '/nvim-pack-lock.json'
+  vim.fn.mkdir(vim.fs.dirname(sandbox_lockfile), 'p')
+  if vim.uv.fs_stat(lockfile) then
+    local ok, err = vim.uv.fs_copyfile(lockfile, sandbox_lockfile)
+    if not ok then error('Cannot copy Neovim package lockfile into sandbox: ' .. tostring(err)) end
+  end
+  vim.go.packlockfile = sandbox_lockfile
+end
 require 'pack'
 
 -- [[ Configure and install plugins ]]
