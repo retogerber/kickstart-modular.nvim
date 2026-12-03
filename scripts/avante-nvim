@@ -160,6 +160,19 @@ for path in /tungstenfs/groups/gbioinfo/DB /tungstenfs/groups/gbioinfo/Appz; do
   fi
 done
 
+
+if [[ $(basename $(dirname $(pwd))) == "sandbox" ]]; then
+  if [[ -d "data_raw" ]]; then
+    target=$(realpath "data_raw")
+    args+=(--ro-bind "data_raw" $target)
+  fi
+  if [[ -d "data_processed" ]]; then
+    target=$(realpath "data_processed")
+    args+=(--ro-bind "data_processed" $target)
+  fi
+fi
+
+
 exec bwrap "${args[@]}" --chdir "$project" \
   --setenv HOME /sandbox \
   --setenv XDG_CONFIG_HOME /sandbox/config \

@@ -81,7 +81,7 @@ local function shared_directory_tool()
   }
   return {
     name = 'list_shared_directory',
-    description = 'List files and directories in the shared bioinformatics DB (databases) or Appz (software and some databases) directories. Only paths within these directories are allowed.',
+    description = 'List files and directories in the shared bioinformatics DB (databases, path: /tungstenfs/groups/gbioinfo/DB) or Appz (software and some databases, path: /tungstenfs/groups/gbioinfo/Appz) directories. Only paths within these directories are allowed.',
     param = {
       type = 'table',
       fields = {
