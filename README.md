@@ -39,7 +39,8 @@ its subprocesses run in the sandbox, not just Avante. The current directory is
 read-write; `/tungstenfs/groups/gbioinfo/DB` and `Appz` are read-only when
 available. System runtime directories, the Neovim executable's installation
 files, the Neovim configuration, installed plugins and Mason installations are
-also read-only. Directories on the host's `$PATH` and symlink targets (including
+also read-only. System TLS certificates in `/etc/ssl` and `/etc/pki`, when
+present, are read-only. Directories on the host's `$PATH` and symlink targets (including
 installation prefixes for targets in `bin` directories) are mounted read-only
 so tools such as `fd` and `yazi` remain available. Symlinked system `$PATH`
 entries are resolved inside the sandbox rather than bind-mounted through

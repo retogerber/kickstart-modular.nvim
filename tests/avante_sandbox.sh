@@ -138,6 +138,22 @@ done
 [[ ${found_path:-0} == 1 ]]
 [[ ${found_external:-0} == 1 ]]
 
+# Rocky Linux stores certificate bundles beneath /etc/pki, with /etc/ssl
+# commonly linking to it. Verify the launcher exposes both read-only.
+bwrap --ro-bind / / --dev /dev --proc /proc --bind "$tmp" "$tmp" --tmpfs /etc \
+  --dir /etc/pki/tls/certs --symlink pki/tls /etc/ssl \
+  --setenv AVANTE_SANDBOX 1 --setenv BWRAP_ARGS "$tmp/bwrap-args" \
+  --setenv PATH "$tmp/fakebin:$PATH" \
+  -- /bin/bash -c 'cd "$1" && exec "$2"' -- "$tmp/project" "$launcher"
+mapfile -d '' -t sandbox_args < "$tmp/bwrap-args"
+found_pki=0
+for ((i = 0; i + 2 < ${#sandbox_args[@]}; i++)); do
+  if [[ ${sandbox_args[i]} == --ro-bind && ${sandbox_args[i+1]} == /etc/pki && ${sandbox_args[i+2]} == /etc/pki ]]; then
+    found_pki=1
+  fi
+done
+[[ $found_pki == 1 ]]
+
 if XDG_CONFIG_HOME="$tmp/missing" AVANTE_SANDBOX=1 "$launcher" >/dev/null 2>&1; then
   echo 'Expected missing Neovim configuration to fail closed' >&2
   exit 1

@@ -70,7 +70,7 @@ args=(--unshare-all --share-net --die-with-parent --new-session
 for path in /bin /sbin /lib /lib64; do
   [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
 done
-for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/profile /etc/profile.d /etc/alternatives; do
+for path in /etc/ld.so.cache /etc/ld.so.conf /etc/nsswitch.conf /etc/resolv.conf /etc/hosts /etc/passwd /etc/group /etc/ssl /etc/pki /etc/profile /etc/profile.d /etc/alternatives; do
   [[ ! -e $path ]] || args+=(--ro-bind "$path" "$path")
 done
 if [[ $nvim_bin != /usr/* ]]; then
