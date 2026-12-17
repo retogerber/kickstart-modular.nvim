@@ -1,5 +1,51 @@
 local M = {}
 
+local function confirm_python(code, cwd, callback)
+  local buf = vim.api.nvim_create_buf(false, true)
+  local lines = {
+    'Review Python code before running it in the sandbox.',
+    'Working directory: ' .. vim.inspect(cwd),
+    'Scroll with j/k or Ctrl-e/Ctrl-y. Press y to run, n or q to reject.',
+    '',
+    'Python code:',
+  }
+  vim.list_extend(lines, vim.split(code, '\n', { plain = true }))
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].bufhidden = 'wipe'
+
+  local width = math.max(1, vim.o.columns - 4)
+  local height = math.max(1, vim.o.lines - 6)
+  local win = vim.api.nvim_open_win(buf, true, {
+    relative = 'editor',
+    row = 1,
+    col = 1,
+    width = width,
+    height = height,
+    border = 'rounded',
+    title = ' Python approval ',
+  })
+  vim.wo[win].wrap = true
+  vim.wo[win].smoothscroll = true
+  vim.cmd.stopinsert()
+  local settled = false
+  local function finish(approved)
+    if settled then return end
+    settled = true
+    if vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
+    callback(approved)
+  end
+  vim.api.nvim_create_autocmd('WinClosed', {
+    pattern = tostring(win),
+    once = true,
+    callback = function() finish(false) end,
+  })
+  vim.keymap.set('n', 'y', function() finish(true) end, { buffer = buf, nowait = true })
+  for _, key in ipairs { 'n', 'q', '<Esc>' } do
+    vim.keymap.set('n', key, function() finish(false) end, { buffer = buf, nowait = true })
+  end
+end
+
 function M.setup()
   local tools = require 'avante.llm_tools'
   local helpers = require 'avante.llm_tools.helpers'
@@ -41,12 +87,13 @@ function M.setup()
     if vim.fn.isdirectory(cwd) ~= 1 then return nil, 'Directory not found: ' .. cwd end
     if vim.fn.executable 'python3' ~= 1 then return nil, 'python3 is not available in the sandbox' end
 
-    helpers.confirm('Run Python code in the sandbox?\n' .. input.code, function(ok, reason)
+    local code = input.code
+    confirm_python(code, cwd, function(ok)
       if not ok then
-        opts.on_complete(nil, 'User declined: ' .. (reason or 'no reason given'))
+        opts.on_complete(nil, 'User declined Python execution')
         return
       end
-      local started, err = pcall(vim.system, { 'python3', '-c', input.code }, { cwd = cwd, text = true, timeout = 30000 }, function(result)
+      local started, err = pcall(vim.system, { 'python3', '-c', code }, { cwd = cwd, text = true, timeout = 30000 }, function(result)
         vim.schedule(function()
           if result.code ~= 0 then
             local output = result.stderr and result.stderr ~= '' and result.stderr or result.stdout
@@ -57,7 +104,7 @@ function M.setup()
         end)
       end)
       if not started then opts.on_complete(nil, 'Could not start Python: ' .. tostring(err)) end
-    end, nil, opts.session_ctx, 'run_python')
+    end)
   end
 end
 

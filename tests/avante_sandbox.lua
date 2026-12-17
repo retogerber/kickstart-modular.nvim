@@ -56,19 +56,36 @@ helpers.confirm('unrelated', function() end, nil, context)
 assert(confirmations[#confirmations].name == nil and confirmations[#confirmations].context == context)
 
 local result, err
-local opts = { on_complete = function(value, error) result, err = value, error end, session_ctx = {} }
+local opts = { on_complete = function(value, error) result, err = value, error end, session_ctx = { always_yes = true } }
 process_result = { code = 0, stdout = 'ok\n', stderr = '' }
-tools.run_python({ path = '/project', code = 'print(1)' }, opts)
+local code = "print('first')\n" .. string.rep('x', 3000) .. "\nprint('last')\n"
+local input = { path = '/project', code = code }
+tools.run_python(input, opts)
+assert(invoked == nil)
+local buf = vim.api.nvim_get_current_buf()
+local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+assert(lines[2]:find('/project', 1, true))
+assert(table.concat(vim.list_slice(lines, 6), '\n') == code)
+assert(not vim.bo[buf].modifiable)
+vim.api.nvim_win_set_cursor(0, { 7, 0 })
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<C-e>', true, false, true), 'xt', false)
+assert(vim.fn.winsaveview().skipcol > 0)
+input.code = 'print("changed")'
+vim.api.nvim_feedkeys('y', 'xt', false)
 assert(result == 'ok\n' and err == nil)
-assert(vim.deep_equal(invoked[1], { 'python3', '-c', 'print(1)' }))
+assert(opts.session_ctx.always_yes)
+assert(vim.deep_equal(invoked[1], { 'python3', '-c', code }))
 assert(invoked[2].cwd == '/project' and invoked[2].timeout == 30000)
-confirmation_allowed = false
 invoked = nil
 tools.run_python({ path = '/project', code = 'print(1)' }, opts)
+vim.api.nvim_feedkeys('n', 'xt', false)
 assert(invoked == nil and result == nil and err:find('declined', 1, true))
-confirmation_allowed = true
+tools.run_python({ path = '/project', code = 'print(2)' }, opts)
+vim.api.nvim_win_close(vim.api.nvim_get_current_win(), true)
+assert(invoked == nil and result == nil and err:find('declined', 1, true))
 process_result = { code = 1, stdout = '', stderr = 'failure' }
 tools.run_python({ path = '/project', code = 'raise Exception()' }, opts)
+vim.api.nvim_feedkeys('y', 'xt', false)
 assert(result == nil and err:find('failure', 1, true))
 allow = false
 result, err = tools.run_python({ path = '/outside', code = 'print(1)' }, opts)

@@ -76,7 +76,10 @@ leave a file incomplete. Keep independent backups or use version control.
 The enabled Python tool runs `python3` directly inside the sandbox rather than
 using Docker, whose daemon would run outside it. Sandboxed Avante tools are
 auto-approved except for `bash` and `run_python`, which require confirmation
-each time. Outside the sandbox, the existing approval settings are unchanged.
+each time. Python approval opens a scrollable review window showing the working
+directory and complete code; use `Ctrl-e`/`Ctrl-y` to scroll wrapped lines,
+`y` to run it or `n`/`q` to reject it.
+Outside the sandbox, the existing approval settings are unchanged.
 
 **Security limits:** network access and inherited environment variables remain
 available for the configured model providers. A tool can use network services
