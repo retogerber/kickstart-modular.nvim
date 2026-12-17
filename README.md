@@ -67,6 +67,12 @@ Treesitter installation is disabled inside it. Access to tools or files outside
 these mounts, including manual editing, will not work. The sandbox uses a
 temporary copy of `nvim-pack-lock.json`, leaving the host lockfile unchanged.
 
+Sandbox sessions disable Neovim's write backups (including `patchmode`) for all
+writes. This avoids copying ACLs with user IDs that the sandbox cannot map,
+which can cause `E1509` during Avante edits. Ordinary writes update existing
+files in place, preserving their ACLs, but a failed or interrupted write can
+leave a file incomplete. Keep independent backups or use version control.
+
 The enabled Python tool runs `python3` directly inside the sandbox rather than
 using Docker, whose daemon would run outside it. Sandboxed Avante tools are
 auto-approved except for `bash` and `run_python`, which require confirmation

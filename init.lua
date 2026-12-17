@@ -105,6 +105,13 @@ vim.filetype.add {
 -- [[ Setting options ]]
 require 'options'
 
+if vim.env.AVANTE_SANDBOX_ACTIVE == '1' then
+  -- Copying ACLs to or from a write backup can fail in a user namespace.
+  vim.opt.backup = false
+  vim.opt.writebackup = false
+  vim.opt.patchmode = ''
+end
+
 -- [[ Set up vim.pack ]]
 if vim.env.AVANTE_SANDBOX_ACTIVE == '1' and vim.fn.exists '+packlockfile' == 1 then
   local lockfile = vim.go.packlockfile
