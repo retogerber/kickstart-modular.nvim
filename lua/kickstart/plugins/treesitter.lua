@@ -21,7 +21,6 @@ local parsers = {
   'python',
   'markdown',
   'markdown_inline',
-  'julia',
   'bash',
   'yaml',
   'lua',
@@ -31,16 +30,9 @@ local parsers = {
   'vimdoc',
   'latex',
   'html',
-  'css',
-  'dot',
-  'javascript',
-  'mermaid',
-  -- 'norg',
-  'typescript',
-  'c',
   'diff',
 }
-require('nvim-treesitter').install(parsers)
+if vim.env.AVANTE_SANDBOX_ACTIVE ~= '1' then require('nvim-treesitter').install(parsers) end
 
 require('nvim-treesitter-textobjects').setup {
   select = {

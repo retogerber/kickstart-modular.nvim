@@ -152,7 +152,9 @@ local servers = {
       },
     },
   },
-  marksman = {},
+  marksman = {
+    filetypes = { 'markdown', 'markdown.mdx', 'quarto' },
+  },
   pyright = {
     settings = {
       python = {
@@ -239,7 +241,7 @@ vim.list_extend(ensure_installed, {
   -- You can add other tools here that you want Mason to install
 })
 
-require('mason-tool-installer').setup { ensure_installed = ensure_installed }
+if vim.env.AVANTE_SANDBOX_ACTIVE ~= '1' then require('mason-tool-installer').setup { ensure_installed = ensure_installed } end
 
 for name, server in pairs(servers) do
   vim.lsp.config(name, server)
